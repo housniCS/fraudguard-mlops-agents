@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Env & secrets
+.env
+*.local
+
+# Swarm local board clone (managed automatically by swarm/swarm_bus.py)
+.swarm-board/
+
+# Data & ML artifacts (generated at runtime)
+data/*.csv
+data/*.parquet
+mlruns/
+mlartifacts/
+*.pkl
+*.joblib
+*.db
+*.sqlite3
+
+# Reports & temporary build files
+monitoring/reports/*.html
+docs/_build/
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
