@@ -7,9 +7,11 @@ using an isolated clone of the dedicated `swarm-board` Git branch in `.swarm-boa
 
 - Never touches your main repo working tree or `feat/<role>` branch.
 - Zero merge conflicts: each message is an append-only unique file, each status is per-role.
+- Auto-role resolution via `swarm/roster.json` + atomic `claim` fallback for unassigned members.
 - Automatic retry with rebase on concurrent pushes.
 
 Usage:
+  python swarm/swarm_bus.py claim [--role <role>] [--dry-run]
   python swarm/swarm_bus.py init --role <role>
   python swarm/swarm_bus.py status
   python swarm/swarm_bus.py status-set --role <role> --state READY --note "Plan ok"
@@ -24,8 +26,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -39,14 +41,18 @@ VALID_TYPES = ("INFO", "QUESTION", "ANSWER", "DECISION", "PROGRESS", "BLOCKER", 
 BOARD_BRANCH = "swarm-board"
 
 
-def run_git(args: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
+def run_cmd(cmd: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", *args],
+        cmd,
         cwd=str(cwd),
         capture_output=True,
         text=True,
         check=check,
     )
+
+
+def run_git(args: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
+    return run_cmd(["git", *args], cwd=cwd, check=check)
 
 
 def get_repo_root() -> Path:
@@ -65,6 +71,49 @@ def get_origin_url(repo_root: Path) -> str:
 
 def get_board_dir(repo_root: Path) -> Path:
     return repo_root / ".swarm-board"
+
+
+def load_roster(repo_root: Path) -> dict:
+    roster_path = repo_root / "swarm" / "roster.json"
+    if not roster_path.exists():
+        return {"assignments": {}, "unassigned_roles": list(VALID_ROLES)}
+    return json.loads(roster_path.read_text(encoding="utf-8"))
+
+
+def detect_user_identities(repo_root: Path) -> list[str]:
+    """Return candidate identifiers for the current teammate (GitHub login, git name, noreply handle)."""
+    candidates: list[str] = []
+
+    # 1. GitHub CLI login (most reliable when gh is installed)
+    try:
+        res = run_cmd(["gh", "api", "user", "--jq", ".login"], cwd=repo_root, check=False)
+        if res.returncode == 0 and res.stdout.strip():
+            candidates.append(res.stdout.strip())
+    except FileNotFoundError:
+        pass
+
+    # 2. Git email (supports GitHub noreply: 12345+username@users.noreply.github.com)
+    email = run_git(["config", "user.email"], cwd=repo_root, check=False).stdout.strip()
+    if email:
+        m = re.match(r"^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$", email, re.IGNORECASE)
+        if m:
+            candidates.append(m.group(1))
+        candidates.append(email.split("@")[0])
+
+    # 3. Git user.name
+    name = run_git(["config", "user.name"], cwd=repo_root, check=False).stdout.strip()
+    if name:
+        candidates.append(name)
+
+    # Deduplicate preserving order
+    seen: set[str] = set()
+    unique: list[str] = []
+    for c in candidates:
+        k = c.strip().lower()
+        if k and k not in seen:
+            seen.add(k)
+            unique.append(c.strip())
+    return unique
 
 
 def ensure_git_identity(board_dir: Path, role: str) -> None:
@@ -110,7 +159,6 @@ def ensure_board_initialized(repo_root: Path, role: str = "swarm") -> Path:
 def pull_board(board_dir: Path) -> None:
     res = run_git(["pull", "--rebase", "origin", BOARD_BRANCH], cwd=board_dir, check=False)
     if res.returncode != 0:
-        # Abort failed rebase if any and hard reset to remote
         run_git(["rebase", "--abort"], cwd=board_dir, check=False)
         run_git(["fetch", "origin", BOARD_BRANCH], cwd=board_dir, check=True)
         run_git(["reset", "--hard", f"origin/{BOARD_BRANCH}"], cwd=board_dir, check=True)
@@ -129,14 +177,13 @@ def commit_and_push_with_retry(
 
         diff = run_git(["diff", "--cached", "--quiet"], cwd=board_dir, check=False)
         if diff.returncode == 0:
-            return  # Nothing changed
+            return
 
         run_git(["commit", "-m", commit_msg], cwd=board_dir, check=True)
         push = run_git(["push", "origin", BOARD_BRANCH], cwd=board_dir, check=False)
         if push.returncode == 0:
             return
 
-        # Concurrent push race: rewind local commit, sleep with jitter, retry
         run_git(["reset", "--hard", "HEAD~1"], cwd=board_dir, check=False)
         delay = min(0.4 * attempt + random.uniform(0.1, 0.6), 3.0)
         time.sleep(delay)
@@ -155,6 +202,102 @@ def utc_now_compact() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+def load_statuses(board_dir: Path) -> dict[str, dict]:
+    statuses: dict[str, dict] = {}
+    status_dir = board_dir / "status"
+    for role in VALID_ROLES:
+        p = status_dir / f"{role}.json"
+        if p.exists():
+            try:
+                statuses[role] = json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                statuses[role] = {"role": role, "state": "UNKNOWN", "note": "JSON invalide", "updated_at": "-"}
+        else:
+            statuses[role] = {"role": role, "state": "PENDING", "note": "Non connecte", "updated_at": "-"}
+    return statuses
+
+
+def resolve_role_for_user(repo_root: Path, board_dir: Path, forced_role: str | None = None) -> tuple[str, str, str]:
+    """Return (role, detected_identity, resolution_source)."""
+    identities = detect_user_identities(repo_root)
+    primary_id = identities[0] if identities else "unknown"
+
+    if forced_role:
+        return forced_role, primary_id, "explicit_arg"
+
+    roster = load_roster(repo_root)
+    assignments = roster.get("assignments", {})
+    lower_map = {k.lower(): (k, v) for k, v in assignments.items()}
+
+    for ident in identities:
+        if ident.lower() in lower_map:
+            canonical_user, assigned_role = lower_map[ident.lower()]
+            return assigned_role, canonical_user, "roster.json"
+
+    # Fallback: check if this user already claimed a role on the board
+    pull_board(board_dir)
+    statuses = load_statuses(board_dir)
+    lower_idents = {i.lower() for i in identities}
+    for role, st in statuses.items():
+        owner = (st.get("owner") or "").lower()
+        if owner and owner in lower_idents:
+            return role, primary_id, "existing_board_claim"
+
+    # Otherwise pick the first unassigned role from roster, then any PENDING role
+    preferred = list(roster.get("unassigned_roles", []))
+    assigned_roles = set(assignments.values())
+    for r in VALID_ROLES:
+        if r not in preferred and r not in assigned_roles:
+            preferred.append(r)
+    for r in VALID_ROLES:
+        if r not in preferred:
+            preferred.append(r)
+
+    for r in preferred:
+        if statuses.get(r, {}).get("state", "PENDING") == "PENDING":
+            return r, primary_id, "auto_claim_free_role"
+
+    raise RuntimeError(
+        "Tous les 6 roles sont deja pris sur le board. "
+        "Verifiez `python swarm/swarm_bus.py status` ou forcez `--role <role>`."
+    )
+
+
+def cmd_claim(args: argparse.Namespace) -> int:
+    repo_root = get_repo_root()
+    board_dir = ensure_board_initialized(repo_root)
+    role, owner, source = resolve_role_for_user(repo_root, board_dir, forced_role=args.role)
+
+    if args.dry_run:
+        print(json.dumps({"role": role, "owner": owner, "source": source}, ensure_ascii=False))
+        return 0
+
+    note = args.note or f"Arme par {owner} ({source})"
+    now = utc_now_iso()
+    payload = {
+        "role": role,
+        "owner": owner,
+        "state": "ARMED",
+        "note": note,
+        "updated_at": now,
+    }
+
+    def write_claim(bdir: Path) -> Path:
+        status_dir = bdir / "status"
+        status_dir.mkdir(exist_ok=True)
+        p = status_dir / f"{role}.json"
+        p.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return Path("status") / f"{role}.json"
+
+    commit_and_push_with_retry(
+        board_dir,
+        write_claim,
+        f"[{role}] ARMED by {owner} ({source})",
+    )
+    print(json.dumps({"role": role, "owner": owner, "source": source, "state": "ARMED"}, ensure_ascii=False))
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     repo_root = get_repo_root()
     board_dir = ensure_board_initialized(repo_root, role=args.role)
@@ -166,9 +309,12 @@ def cmd_init(args: argparse.Namespace) -> int:
 def cmd_status_set(args: argparse.Namespace) -> int:
     repo_root = get_repo_root()
     board_dir = ensure_board_initialized(repo_root, role=args.role)
+    identities = detect_user_identities(repo_root)
+    owner = identities[0] if identities else f"agent-{args.role}"
     now = utc_now_iso()
     payload = {
         "role": args.role,
+        "owner": owner,
         "state": args.state,
         "note": args.note,
         "updated_at": now,
@@ -190,33 +336,21 @@ def cmd_status_set(args: argparse.Namespace) -> int:
     return 0
 
 
-def load_statuses(board_dir: Path) -> dict[str, dict]:
-    statuses: dict[str, dict] = {}
-    status_dir = board_dir / "status"
-    for role in VALID_ROLES:
-        p = status_dir / f"{role}.json"
-        if p.exists():
-            try:
-                statuses[role] = json.loads(p.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                statuses[role] = {"role": role, "state": "UNKNOWN", "note": "JSON invalide", "updated_at": "-"}
-        else:
-            statuses[role] = {"role": role, "state": "PENDING", "note": "Non connecte", "updated_at": "-"}
-    return statuses
-
-
 def cmd_status(args: argparse.Namespace) -> int:
     repo_root = get_repo_root()
     board_dir = ensure_board_initialized(repo_root)
     pull_board(board_dir)
     statuses = load_statuses(board_dir)
+    roster = load_roster(repo_root).get("assignments", {})
+    role_to_roster = {role: user for user, role in roster.items()}
 
     print("\n=== FRAUDGUARD SWARM STATUS ===")
-    print(f"{'ROLE':<12} {'STATE':<10} {'UPDATED (UTC)':<22} {'NOTE'}")
-    print("-" * 78)
+    print(f"{'ROLE':<12} {'OWNER':<16} {'STATE':<10} {'UPDATED (UTC)':<22} {'NOTE'}")
+    print("-" * 92)
     for role in VALID_ROLES:
         s = statuses[role]
-        print(f"{role:<12} {s.get('state', 'PENDING'):<10} {s.get('updated_at', '-'):<22} {s.get('note', '')}")
+        owner = s.get("owner") or role_to_roster.get(role, "(6e membre)")
+        print(f"{role:<12} {owner:<16} {s.get('state', 'PENDING'):<10} {s.get('updated_at', '-'):<22} {s.get('note', '')}")
     print()
     return 0
 
@@ -328,11 +462,13 @@ def cmd_export(args: argparse.Namespace) -> int:
     messages = load_messages(board_dir)
 
     lines = ["# FraudGuard Swarm Board Summary", "", f"Genere le {utc_now_iso()} UTC", "", "## Statuts des 6 agents", ""]
-    lines.append("| Role | Etat | Derniere MAJ | Note |")
-    lines.append("| --- | --- | --- | --- |")
+    lines.append("| Role | Owner | Etat | Derniere MAJ | Note |")
+    lines.append("| --- | --- | --- | --- | --- |")
     for role in VALID_ROLES:
         s = statuses[role]
-        lines.append(f"| `{role}` | **{s.get('state')}** | {s.get('updated_at')} | {s.get('note')} |")
+        lines.append(
+            f"| `{role}` | {s.get('owner', '-')} | **{s.get('state')}** | {s.get('updated_at')} | {s.get('note')} |"
+        )
     lines.extend(["", "## Historique des echanges", ""])
     for m in messages:
         lines.append(f"- **`{m.get('timestamp')}`** `[ {m.get('role')} | {m.get('type')} ]` — {m.get('message')}")
@@ -346,6 +482,12 @@ def cmd_export(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="FraudGuard Swarm Communication Bus")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_claim = sub.add_parser("claim", help="Detecte automatiquement le role via roster.json ou prend un role libre et passe en ARMED")
+    p_claim.add_argument("--role", choices=VALID_ROLES, default=None, help="Optionnel: forcer un role explicite")
+    p_claim.add_argument("--note", default="")
+    p_claim.add_argument("--dry-run", action="store_true", help="Resout le role sans ecrire sur le board")
+    p_claim.set_defaults(func=cmd_claim)
 
     p_init = sub.add_parser("init", help="Initialise la connexion au board GitHub")
     p_init.add_argument("--role", choices=VALID_ROLES, required=True)

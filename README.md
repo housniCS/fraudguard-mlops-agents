@@ -19,19 +19,20 @@ cp .env.example .env
 ```
 *(Chacun ouvre le dossier dans **Antigravity** ou **Claude Code**.)*
 
-### 1. Choisir son rôle & s'armer (`/arm`)
-Chaque membre de l'équipe prend **1 des 6 rôles** et tape dans le chat de son agent :
+### 1. S'armer automatiquement (`/arm`)
+Les rôles sont **pré-attribués** dans [`swarm/roster.json`](swarm/roster.json) ! Chaque membre ouvre le dossier dans **Antigravity** ou **Claude Code** et tape simplement **`/arm`** (sans argument) :
 
-| Membre | Commande à taper | Périmètre |
+| Membre (GitHub) | Rôle auto-attribué | Périmètre |
 | --- | --- | --- |
-| 1 | `/arm infra` | Coordinateur, `docker-compose.yml`, Postgres `init.sql`, merges & tests E2E |
-| 2 | `/arm ml` | Données PaySim + dérive, LightGBM/RF, MLflow, réentraînement & comparaison |
-| 3 | `/arm api` | FastAPI scoring temps réel, persistance, feedback, deploy/rollback + RBAC |
-| 4 | `/arm agents` | LangGraph : Manager central, Analyste LLM, HITL + PolicyGuard en code |
-| 5 | `/arm ui` | Streamlit (flux live, alertes HITL, monitoring, audit RBAC) + simulateur |
-| 6 | `/arm monitoring` | Evidently (dérive, qualité, perf ML, latence/erreurs) + alertes au Manager |
+| `housniCS` | `infra` | Coordinateur, `docker-compose.yml`, Postgres `init.sql`, merges & tests E2E |
+| `Alex7896` | `ml` | Données PaySim + dérive, LightGBM/RF, MLflow, réentraînement & comparaison |
+| `andre-dac` | `api` | FastAPI scoring temps réel, persistance, feedback, deploy/rollback + RBAC |
+| `Majriche` | `agents` | LangGraph : Manager central, Analyste LLM, HITL + PolicyGuard en code |
+| `quentintintind` | `ui` | Streamlit (flux live, alertes HITL, monitoring, audit RBAC) + simulateur |
+| *(6e membre — auto-claim)* | `monitoring` | Evidently (dérive, qualité, perf ML, latence/erreurs) + alertes au Manager |
 
-Chaque agent se met sur sa branche `feat/<role>`, se connecte au board GitHub (`swarm-board`) et affiche **`ARMED`**.
+*(Un membre peut toujours forcer un rôle avec `/arm <role>` si besoin.)*
+Chaque agent détecte son rôle, se met sur `feat/<role>`, se connecte au board GitHub (`swarm-board`), s'affiche **`ARMED`** et attend.
 
 ### 2. Top départ synchronisé (`begin`)
 Quand les 6 agents affichent `ARMED` (vérifiable avec `python swarm/swarm_bus.py status`), **tout le monde tape en même temps** :

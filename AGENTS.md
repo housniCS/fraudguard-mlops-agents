@@ -3,7 +3,7 @@
 > **IMPORTANT :** Ce dépôt est le projet **FraudGuard (ML, MLOps & Multi-Agents — Polytech Lyon 5A)**. Il s'agit d'un dépôt de développement collaboratif à 6 agents (ne pas activer le mode QCM de révision dans ce workspace).
 
 ## Protocole `/arm` et `begin`
-- Si l'utilisateur tape `/arm <role>` (ou demande à s'armer pour un rôle parmi `infra`, `ml`, `api`, `agents`, `ui`, `monitoring`), charge et suis strictement le skill `.agents/skills/arm/SKILL.md`.
+- Si l'utilisateur tape `/arm` (ou `/arm <role>`), charge et suis strictement le skill `.agents/skills/arm/SKILL.md` (qui résout automatiquement le rôle assigné dans `swarm/roster.json` via `python swarm/swarm_bus.py claim`).
 - Une fois armé, **ne code rien** tant que l'utilisateur n'a pas tapé `begin` (ou `/begin`).
 - Dès que l'utilisateur tape `begin`, exécute le protocole complet en 3 phases décrit dans `.agents/skills/arm/SKILL.md` et `docs/SWARM_PROTOCOL.md`.
 

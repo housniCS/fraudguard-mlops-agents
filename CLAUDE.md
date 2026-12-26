@@ -3,7 +3,7 @@
 Ce dépôt héberge le projet **FraudGuard (Détection de fraude bancaire temps réel — ML, MLOps & Multi-Agents, Polytech Lyon 5A)**, construit en parallèle par **6 agents IA** (5 Antigravity + 1 Claude Code) synchronisés via GitHub.
 
 ## Commandes d'équipe
-- **`/arm <role>`** (`infra` | `ml` | `api` | `agents` | `ui` | `monitoring`) : charge le rôle, bascule sur `feat/<role>`, se connecte au board central (`python swarm/swarm_bus.py init --role <role>`), passe en statut `ARMED` et attend `begin`.
+- **`/arm`** (ou `/arm <role>` pour forcer) : détecte automatiquement ton rôle dans `swarm/roster.json` (ou réserve un rôle libre via `python swarm/swarm_bus.py claim`), bascule sur `feat/<role>`, passe en statut `ARMED` et attend `begin`.
 - **`begin` (ou `/begin`)** : démarre les 3 phases du build coordonné (Handshake $\rightarrow$ Build parallèle isolé $\rightarrow$ Intégration & Smoke Tests) en suivant `docs/SWARM_PROTOCOL.md` et `.agents/skills/arm/SKILL.md`.
 
 ## Règles non négociables

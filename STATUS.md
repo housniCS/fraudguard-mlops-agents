@@ -28,40 +28,35 @@
 
 ---
 
-## 2. Ce qui reste à faire AVANT la séance en salle ⏳
+## 2. Attribution des rôles (CONFIGURÉE ✅) & Ce qu'il reste à faire ⏳
 
-### A. Attribution automatique des rôles sur `/arm` (décision à trancher à la reprise)
-Actuellement, chaque membre tape `/arm <role>` (ex. `/arm ml`). Pour que tout le monde tape simplement **`/arm`** sans avoir à choisir :
+### A. Roster d'équipe (`swarm/roster.json`) + Auto-`/arm` opérationnel ✅
+Chacun tape simplement **`/arm`** (sans argument) puis **`begin`** :
 
-- **Solution recommandée (Hybride `roster.json` + fallback `claim`) :**
-  1. Ajouter un fichier `swarm/roster.json` qui mappe chaque pseudo GitHub $\rightarrow$ son rôle pré-attribué (ex. `housniCS -> infra`, le collègue sous Claude Code $\rightarrow$ `agents` ou `ml`, etc.).
-  2. Ajouter une commande `python swarm/swarm_bus.py claim` en fallback : si un poste n'est pas reconnu dans `roster.json`, le bus lui réserve automatiquement et atomiquement le prochain rôle libre sur `swarm-board` (impossible que 2 personnes prennent le même rôle).
-  3. Mettre à jour `/arm` (Antigravity + Claude Code) pour appeler automatiquement cette détection quand aucun `<role>` n'est précisé.
+| Membre (GitHub) | Rôle assigné | Raison du choix | Invité sur GitHub |
+| --- | --- | --- | --- |
+| `housniCS` | **`infra`** | Propriétaire du repo, coordination Docker Compose, Postgres, merges & E2E | Owner |
+| `Alex7896` | **`ml`** | Expérience ML en commun (`TP_1_ML_2311`) — PaySim, LightGBM/RF, MLflow | Invité (`push`) |
+| `andre-dac` | **`api`** | FastAPI scoring temps réel, DB logging, feedback, deploy/rollback + RBAC | Invité (`push`) |
+| `Majriche` | **`agents`** | Expérience Multi-Agents (`SMA_projet`) — LangGraph Manager, Analyste LLM, HITL, PolicyGuard | Invité (`push`) |
+| `quentintintind` | **`ui`** | Dashboard Streamlit 4 onglets (HITL, Audit, Monitoring) + simulateur de flux | Invité (`push`) |
+| *(6e membre — TBD)* | **`monitoring`** | Auto-attribué au `/arm` via `claim` (ou ajout de son pseudo dès réception) — Evidently | En attente du pseudo |
 
-### B. Inviter les 5 collègues comme collaborateurs sur GitHub
-Pour qu'ils puissent pusher sur leurs branches `feat/<role>` et écrire sur `swarm-board` :
-- Soit via GitHub : **Settings $\rightarrow$ Collaborators $\rightarrow$ Add people**
-- Soit directement en CLI avec leurs pseudos GitHub :
-  ```bash
-  gh api -X PUT repos/housniCS/fraudguard-mlops-agents/collaborators/<PSEUDO> -f permission=push
-  ```
-- *(Optionnel)* Passer le repo en privé si souhaité :
-  ```bash
-  gh repo edit housniCS/fraudguard-mlops-agents --visibility private
-  ```
-
-### C. Clé API LLM (optionnel mais mieux pour la démo)
-Préparer 1 clé gratuite **Gemini API** (`GEMINI_API_KEY`) ou **Groq** (`GROQ_API_KEY`) à mettre dans `.env` sur la machine qui fera la démo (sinon un fallback en français fonctionne automatiquement sans clé).
+### B. Ce qu'il reste à faire dès que le 6e membre donne son pseudo ⏳
+1. Ajouter son pseudo GitHub dans `swarm/roster.json` (`"<PSEUDO>": "monitoring"`) et l'inviter sur GitHub :
+   ```bash
+   gh api -X PUT repos/housniCS/fraudguard-mlops-agents/collaborators/<PSEUDO> -f permission=push
+   ```
+2. *(Optionnel)* Mettre 1 clé gratuite **Gemini API** (`GEMINI_API_KEY`) ou **Groq** (`GROQ_API_KEY`) dans `.env` sur la machine de démo (sinon fallback FR automatique).
+3. *(Optionnel)* Passer le repo en privé si souhaité : `gh repo edit housniCS/fraudguard-mlops-agents --visibility private`.
 
 ---
 
 ## 3. Comment reprendre la conversation sans rien perdre
 
-Quand tu rouvres le projet, dis simplement à l'agent :
+Quand le 6e membre te donne son pseudo GitHub, dis simplement à l'agent :
 
-> *"Lis `STATUS.md`. Voici les pseudos GitHub de mes 5 collègues : [liste] (et [pseudo] est sur Claude Code). Mets en place l'attribution automatique `/arm` (`roster.json` + fallback `claim`), ajoute-les comme collaborateurs sur GitHub et push."*
-
-*(Ou si tu ne connais pas encore leurs pseudos : « Lis `STATUS.md` et ajoute le mode auto-claim sur `/arm` sans `roster.json` ».)*
+> *"Lis `STATUS.md`. Le 6e membre est `<PSEUDO>`. Ajoute-le sur le rôle `monitoring` dans `swarm/roster.json`, invite-le sur GitHub et push."*
 
 ---
 

@@ -12,10 +12,14 @@ You are one of **6 independent AI agents** (running across 6 teammates' machines
 
 ---
 
-## Step 1 — When the user runs `/arm <role>`
+## Step 1 — When the user runs `/arm` (or `/arm <role>`)
 
-1. **Validate `<role>`** ∈ `{infra, ml, api, agents, ui, monitoring}`.
-   - If the user did not specify a role, immediately ask which of the 6 roles they are taking and wait.
+1. **Resolve & claim your role automatically** via `swarm/roster.json` (or auto-claim for the 6th member):
+   - If the user passed an explicit `<role>` (`infra`, `ml`, `api`, `agents`, `ui`, `monitoring`), run:
+     `python swarm/swarm_bus.py claim --role <role>`
+   - Otherwise (the default — user just typed `/arm`), run:
+     `python swarm/swarm_bus.py claim`
+   - Parse the JSON output `{"role": "<role>", "owner": "<owner>", "source": "...", "state": "ARMED"}`. This is your assigned `<role>` for the entire session!
 2. **Read the 3 source-of-truth files** (in parallel):
    - `docs/CONTRACTS.md` (frozen ports, DB schema, REST contracts, RBAC matrix, features)
    - `docs/ROLES.md` (your exact file ownership and deliverables)
@@ -23,17 +27,15 @@ You are one of **6 independent AI agents** (running across 6 teammates' machines
 3. **Prepare your isolated Git branch** (NEVER code directly on `main` unless you are `infra` merging in Phase 3):
    - Run `git fetch origin`
    - Run `git checkout -B feat/<role> origin/main` (or `git checkout feat/<role>` if it already exists with your work)
-4. **Connect to the shared GitHub Swarm Board**:
-   - Run `python swarm/swarm_bus.py init --role <role>`
-   - Run `python swarm/swarm_bus.py status-set --role <role> --state ARMED --note "Arme et pret pour begin"`
+4. **Show the team board status**:
    - Run `python swarm/swarm_bus.py status`
 5. **STOP AND WAIT FOR `begin`**:
    - Do **NOT** write application code yet!
    - Confirm concisely to the user:
-     - Your assigned role `<role>` and branch `feat/<role>`
+     - Your auto-assigned role `<role>` (and owner) + branch `feat/<role>`
      - Your owned files/folder
      - Current status of all 6 teammates on the board
-     - End with: **"Je suis armé. Tape `begin` quand toute l'équipe est prête !"**
+     - End with: **"Je suis armé sur `<role>`. Tape `begin` quand toute l'équipe est prête !"**
 
 ---
 
