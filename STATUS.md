@@ -40,23 +40,18 @@ Chacun tape simplement **`/arm`** (sans argument) puis **`begin`** :
 | `andre-dac` | **`api`** | FastAPI scoring temps réel, DB logging, feedback, deploy/rollback + RBAC | Invité (`push`) |
 | `Majriche` | **`agents`** | Expérience Multi-Agents (`SMA_projet`) — LangGraph Manager, Analyste LLM, HITL, PolicyGuard | Invité (`push`) |
 | `quentintintind` | **`ui`** | Dashboard Streamlit 4 onglets (HITL, Audit, Monitoring) + simulateur de flux | Invité (`push`) |
-| *(6e membre — TBD)* | **`monitoring`** | Auto-attribué au `/arm` via `claim` (ou ajout de son pseudo dès réception) — Evidently | En attente du pseudo |
+| `fiaaaansoo` | **`monitoring`** | Evidently (dérive, qualité, F1, latence/erreurs) + alertes au Manager | Invité (`push`) |
 
-### B. Ce qu'il reste à faire dès que le 6e membre donne son pseudo ⏳
-1. Ajouter son pseudo GitHub dans `swarm/roster.json` (`"<PSEUDO>": "monitoring"`) et l'inviter sur GitHub :
-   ```bash
-   gh api -X PUT repos/housniCS/fraudguard-mlops-agents/collaborators/<PSEUDO> -f permission=push
-   ```
-2. *(Optionnel)* Mettre 1 clé gratuite **Gemini API** (`GEMINI_API_KEY`) ou **Groq** (`GROQ_API_KEY`) dans `.env` sur la machine de démo (sinon fallback FR automatique).
-3. *(Optionnel)* Passer le repo en privé si souhaité : `gh repo edit housniCS/fraudguard-mlops-agents --visibility private`.
+### B. Prêt pour la séance ✅ (options facultatives)
+1. *(Optionnel)* Mettre 1 clé gratuite **Gemini API** (`GEMINI_API_KEY`) ou **Groq** (`GROQ_API_KEY`) dans `.env` sur la machine de démo (sinon fallback FR automatique).
+2. *(Optionnel)* Passer le repo en privé si souhaité : `gh repo edit housniCS/fraudguard-mlops-agents --visibility private`.
+3. Vérifier que les 5 collègues ont accepté leur invitation GitHub (`https://github.com/housniCS/fraudguard-mlops-agents/invitations`).
 
 ---
 
-## 3. Comment reprendre la conversation sans rien perdre
+## 3. Comment reprendre le jour J
 
-Quand le 6e membre te donne son pseudo GitHub, dis simplement à l'agent :
-
-> *"Lis `STATUS.md`. Le 6e membre est `<PSEUDO>`. Ajoute-le sur le rôle `monitoring` dans `swarm/roster.json`, invite-le sur GitHub et push."*
+Tous les 6 rôles sont configurés et invités. Il suffit que chacun clone le repo, ouvre son éditeur (Antigravity ou Claude Code) et tape **`/arm`** puis **`begin`** !
 
 ---
 

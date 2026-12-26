@@ -29,7 +29,7 @@ Les rôles sont **pré-attribués** dans [`swarm/roster.json`](swarm/roster.json
 | `andre-dac` | `api` | FastAPI scoring temps réel, persistance, feedback, deploy/rollback + RBAC |
 | `Majriche` | `agents` | LangGraph : Manager central, Analyste LLM, HITL + PolicyGuard en code |
 | `quentintintind` | `ui` | Streamlit (flux live, alertes HITL, monitoring, audit RBAC) + simulateur |
-| *(6e membre — auto-claim)* | `monitoring` | Evidently (dérive, qualité, perf ML, latence/erreurs) + alertes au Manager |
+| `fiaaaansoo` | `monitoring` | Evidently (dérive, qualité, perf ML, latence/erreurs) + alertes au Manager |
 
 *(Un membre peut toujours forcer un rôle avec `/arm <role>` si besoin.)*
 Chaque agent détecte son rôle, se met sur `feat/<role>`, se connecte au board GitHub (`swarm-board`), s'affiche **`ARMED`** et attend.

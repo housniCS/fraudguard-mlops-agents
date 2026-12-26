@@ -1,13 +1,12 @@
 {
-  "description": "Mapping fixe des pseudos GitHub vers les 6 roles FraudGuard. Le 6e role (monitoring) est reserve automatiquement au dernier membre via auto-claim ou lors de l'ajout de son pseudo.",
+  "description": "Mapping fixe des 6 pseudos GitHub vers les 6 roles FraudGuard.",
   "assignments": {
     "housniCS": "infra",
     "Alex7896": "ml",
     "andre-dac": "api",
     "Majriche": "agents",
-    "quentintintind": "ui"
+    "quentintintind": "ui",
+    "fiaaaansoo": "monitoring"
   },
-  "unassigned_roles": [
-    "monitoring"
-  ]
+  "unassigned_roles": []
 }
